@@ -1,23 +1,20 @@
-from fastapi import FastAPI
-import os
+from fastapi import FastAPI, Depends
 import sys
+from pathlib import Path
 from typing import Optional
 import requests
 import uvicorn
+from student_shema import SStudents,Student
 
 
-# Получаем путь к директории текущего скрипта
-script_dir = os.path.dirname(os.path.abspath(__file__))
+parent_dir = Path(__file__).parent.parent
 
-# Переходим на уровень выше
-parent_dir = os.path.dirname(script_dir)
+sys.path.append(str(parent_dir))
 
-sys.path.append(parent_dir)
-
-from utils import json_to_dict_list
+from database.json_db import json_to_dict_to_list,add_student,dell_student,upd_student
 
 # Получаем путь к JSON
-path_to_json = os.path.join(parent_dir, 'students.json')
+path_to_json = parent_dir / 'students.json'
 
 app = FastAPI()
 
@@ -30,47 +27,60 @@ def run_server():
 def home_page():
     return {"message": "Привет, Никита!"}
 
-@app.get('/students')
-def get_all_students(
-course : Optional[int] = None, 
-major: Optional[str]=None,
-enrollment_year : Optional[int]=None,
-id:Optional[int]=None):
+@app.get('/students',response_model=list[SStudents])
+def get_all_students(filters:Student = Depends()):
     
-    students= json_to_dict_list(path_to_json)
+    students= json_to_dict_to_list()
 
-    if (course is None) and (major is None) and (enrollment_year is None) and (id is None):
-        return students
-    else:
-        if course is not None:
-            students = [s for s in students if s["course"] == course]
-        if major is not None:
-            students = [s for s in students if s["major"].lower()== major.lower()]    
-        if enrollment_year is not None:
-            students = [s for s in students if s["enrollment_year"]== enrollment_year]
-        if id is not None:
-            students=[s for s in students if s['student_id']==id]
-        return students
+    for key,value in filters.find_not_None().items():
+        if isinstance(value,str):
+            students = [s for s in students if s[key].lower()==value.lower()]
+        else:
+            students = [s for s in students if s[key]==value]
+
+    return students
     
 
-@app.get('/students/{course}')
-def get_all_studetnts_course(
-    course:int,
-    major: Optional[str] =None,
-    enrollment_year: Optional[int]=None):
-
+@app.get('/students/{course}',response_model=list[SStudents])
+def get_all_students_course(course:int,filters:Student=Depends()):
     all_students_course=[]
-    for i in json_to_dict_list(path_to_json):
+    for i in json_to_dict_to_list():
         if i["course"]== course:
             all_students_course.append(i)
-    if major is None and enrollment_year is None:
-        return all_students_course
+  
+    for key,values in filters.find_not_None().items():
+        if key=='course':
+            continue
+        if isinstance(values,str):
+            all_students_course = [s for s in all_students_course if s[key].lower()==values.lower()]
+        else:
+            all_students_course = [s for s in all_students_course if s[key]==values]
+
+    return all_students_course
+
+@app.post('/add_student')
+def add_student_handler(student:SStudents):
+    check=add_student(student)
+    if check:
+        return {'message':'Студент успешно добавлен'}
     else:
-        if major is not None:
-            all_students_course = [s for s in all_students_course if s["major"].lover()==major.lover()]
-        if enrollment_year is not None:
-            all_students_course = [s for s in all_students_course if s["enrollment_year"]== enrollment_year]
-        return all_students_course
+        return {'message':'Ошибка при добавлении студента'}
+
+@app.delete('/delete_student')
+def delete_student_handler(student:SStudents):
+    check = dell_student(student)
+    if check:
+        return {'message':'Студент успешно удален'}
+    else:
+        return {'message':'Ошибка при удалении студента'}
+    
+@app.put('/update_students')
+def update_students_handler(students:Student,updates:Student):
+    check=upd_student(students,updates)
+    if check:
+        return {'message':'Информация успешно обновлена'}
+    else:
+        return {'message':'Ошибка при обновлении'}
     
 if __name__ == '__main__':
     run_server()

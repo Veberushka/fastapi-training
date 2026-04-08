@@ -1,14 +1,11 @@
-import os
-import sys
+from pathlib import Path
 import requests
 from typing import Optional
 import threading
 from server import run_server
 
 
-script_dir = os.path.dirname(os.path.abspath(__file__))
-parent_dir = os.path.dirname(script_dir)
-sys.path.append(parent_dir)
+parent_dir = Path(__file__).parent
 
 
 def get_all_student_with_parametrs(course: Optional[int]=None,id:Optional[int]=None):
@@ -24,7 +21,7 @@ def get_all_student_with_parametrs(course: Optional[int]=None,id:Optional[int]=N
 if __name__=='__main__':
     server_thread = threading.Thread(target=run_server, daemon=True)
     server_thread.start()
-    students = get_all_student_with_parametrs(course=2,id=6)
+    students = get_all_student_with_parametrs(course=2)
     for i in students:
         print(i)
 
